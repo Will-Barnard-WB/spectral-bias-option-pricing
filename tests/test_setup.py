@@ -56,7 +56,13 @@ def test_run_logger_writes_expected_files(tmp_path):
         log.log_metrics(step=1, loss=torch.tensor(0.5))
         log.save_results({"loss": 0.5})
 
-    for filename in ("config.yaml", "metadata.json", "run.log", "metrics.jsonl", "results.json"):
+    for filename in (
+        "config.yaml",
+        "metadata.json",
+        "run.log",
+        "metrics.jsonl",
+        "results.json",
+    ):
         assert (log.run_dir / filename).exists()
     record = json.loads((log.run_dir / "metrics.jsonl").read_text().strip())
     assert record == {"step": 1, "loss": 0.5}

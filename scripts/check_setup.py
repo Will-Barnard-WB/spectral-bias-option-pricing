@@ -1,8 +1,24 @@
+import argparse
+
+import torch
+
+from bspinn.config import load_config
+from bspinn.experiment_log import RunLogger
+from bspinn.reproducibility import setup
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check the experiment set-up.")
-    parser.add_argument("--config", default="configs/base.yaml", help="path to a YAML config")
-    parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
-                        help="override config values, e.g. training.learning_rate=1e-3")
+    parser.add_argument(
+        "--config", default="configs/base.yaml", help="path to a YAML config"
+    )
+    parser.add_argument(
+        "--set",
+        nargs="*",
+        default=[],
+        metavar="KEY=VALUE",
+        help="override config values, e.g. training.learning_rate=1e-3",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config, overrides=args.set)
@@ -19,4 +35,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
