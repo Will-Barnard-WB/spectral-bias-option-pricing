@@ -1,125 +1,62 @@
-from __future__ import annotations
+"""Tests for configuration loading, reproducibility and run logging."""
 
-from dataclasses import asdict, dataclass, field, fields
+import json
 from pathlib import Path
-from typing import Any
 
-import yaml
+import pytest
+import torch
 
+from bspinn.config import config_from_dict, load_config
+from bspinn.experiment_log import RunLogger
+from bspinn.reproducibility import set_seed, setup
 
-@dataclass
-class ProblemConfig:
-    """European call under Black–Scholes, on a log-moneyness domain x = ln(S/K)."""
-
-    strike: float = 1.0
-    volatility: float = 0.2
-    rate: float = 0.05
-    maturity: float = 1.0
-    x_min: float = -1.2
-    x_max: float = 1.2
-
-    def __post_init__(self) -> None:
-        if self.strike <= 0 or self.volatility <= 0 or self.maturity <= 0:
-            raise ValueError("strike, volatility and maturity must be positive")
-        if not self.x_min < 0 < self.x_max:
-            raise ValueError(
-                "the domain must contain the strike, i.e. x_min < 0 < x_max"
-            )
+BASE_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "base.yaml"
 
 
-@dataclass
-class NetworkConfig:
-    input_coord: str = "x"
-    width: int = 64
-    depth: int = 3
-    activation: str = "tanh"
-
-    def __post_init__(self) -> None:
-        if self.input_coord not in ("x", "S"):
-            raise ValueError(
-                "input_coord must be 'x' (log-moneyness) or 'S' (asset price)"
-            )
+def test_base_config_loads_with_float64():
+    config = load_config(BASE_CONFIG)
+    assert config.dtype == "float64"
+    assert config.network.input_coord == "x"
 
 
-@dataclass
-class TrainingConfig:
-    optimiser: str = "adam"
-    learning_rate: float = 2.0e-3
-    steps: int = 6000
-    n_collocation: int = 2048
-    n_terminal: int = 256
-    n_boundary: int = 256
-    terminal_weight: float = 10.0
-    boundary_weight: float = 10.0
+def test_override_parses_scientific_notation_as_float():
+    config = load_config(BASE_CONFIG, overrides=["training.learning_rate=1e-3"])
+    assert config.training.learning_rate == pytest.approx(1e-3)
+    assert isinstance(config.training.learning_rate, float)
 
 
-@dataclass
-class ExperimentConfig:
-    name: str = "baseline"
-    seed: int = 0
-    dtype: str = "float64"
-    device: str = "auto"
-    output_dir: str = "outputs"
-    problem: ProblemConfig = field(default_factory=ProblemConfig)
-    network: NetworkConfig = field(default_factory=NetworkConfig)
-    training: TrainingConfig = field(default_factory=TrainingConfig)
-
-    def __post_init__(self) -> None:
-        if self.dtype not in ("float32", "float64"):
-            raise ValueError("dtype must be 'float32' or 'float64'")
+def test_unknown_key_is_rejected():
+    with pytest.raises(ValueError, match="unknown TrainingConfig keys"):
+        config_from_dict({"training": {"learning_rte": 1e-3}})
 
 
-_SECTIONS = {
-    "problem": ProblemConfig,
-    "network": NetworkConfig,
-    "training": TrainingConfig,
-}
-_CASTS = {"float": float, "int": int, "str": str}
+def test_invalid_domain_is_rejected():
+    with pytest.raises(ValueError, match="must contain the strike"):
+        config_from_dict({"problem": {"x_min": 0.1}})
 
 
-def _build(cls: type, data: dict[str, Any]) -> Any:
-    known = {f.name: f for f in fields(cls)}
-    unknown = set(data) - set(known)
-    if unknown:
-        raise ValueError(f"unknown {cls.__name__} keys: {sorted(unknown)}")
-
-    kwargs = {}
-    for key, value in data.items():
-        cast = _CASTS.get(known[key].type)
-        kwargs[key] = cast(value) if cast is not None else value
-    return cls(**kwargs)
+def test_same_seed_gives_same_numbers():
+    set_seed(0)
+    first = torch.randn(5)
+    set_seed(0)
+    second = torch.randn(5)
+    assert torch.equal(first, second)
 
 
-def config_from_dict(data: dict[str, Any]) -> ExperimentConfig:
-    data = dict(data)
-    for section, section_cls in _SECTIONS.items():
-        data[section] = _build(section_cls, data.get(section) or {})
-    return _build(ExperimentConfig, data)
+def test_setup_sets_default_precision():
+    config = config_from_dict({"dtype": "float64", "device": "cpu"})
+    _, dtype = setup(config)
+    assert torch.get_default_dtype() == torch.float64
+    assert dtype == torch.float64
 
 
-def apply_overrides(data: dict[str, Any], overrides: list[str]) -> dict[str, Any]:
-    for override in overrides:
-        path, _, raw_value = override.partition("=")
-        if not raw_value:
-            raise ValueError(f"override '{override}' must have the form key=value")
+def test_run_logger_writes_expected_files(tmp_path):
+    config = config_from_dict({"name": "test", "output_dir": str(tmp_path)})
+    with RunLogger(config) as log:
+        log.log_metrics(step=1, loss=torch.tensor(0.5))
+        log.save_results({"loss": 0.5})
 
-        *parents, leaf = path.split(".")
-        node = data
-        for parent in parents:
-            node = node.setdefault(parent, {})
-        node[leaf] = yaml.safe_load(raw_value)
-    return data
-
-
-def load_config(
-    path: str | Path, overrides: list[str] | None = None
-) -> ExperimentConfig:
-    with open(path, encoding="utf-8") as file:
-        data = yaml.safe_load(file) or {}
-    data = apply_overrides(data, overrides or [])
-    return config_from_dict(data)
-
-
-def save_config(config: ExperimentConfig, path: str | Path) -> None:
-    with open(path, "w", encoding="utf-8") as file:
-        yaml.safe_dump(asdict(config), file, sort_keys=False)
+    for filename in ("config.yaml", "metadata.json", "run.log", "metrics.jsonl", "results.json"):
+        assert (log.run_dir / filename).exists()
+    record = json.loads((log.run_dir / "metrics.jsonl").read_text().strip())
+    assert record == {"step": 1, "loss": 0.5}
