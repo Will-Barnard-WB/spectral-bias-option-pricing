@@ -1,0 +1,29 @@
+name: baseline
+seed: 0
+dtype: float64        # float64 is needed to resolve the smallest NTK eigenvalues
+device: auto          # cuda if available, otherwise cpu
+output_dir: outputs
+
+problem:
+  strike: 1.0         # K
+  volatility: 0.2     # sigma
+  rate: 0.05          # r
+  maturity: 1.0       # largest time to expiry tau in the domain (years)
+  x_min: -1.2         # log-moneyness domain x = ln(S/K), S from about 0.30 to 3.32
+  x_max: 1.2
+
+network:
+  input_coord: x      # x (log-moneyness) or S (asset price, the pilot set-up)
+  width: 64
+  depth: 3
+  activation: tanh
+
+training:
+  optimiser: adam
+  learning_rate: 2.0e-3
+  steps: 6000
+  n_collocation: 2048 # PDE points, resampled every step
+  n_terminal: 256     # payoff points at tau = 0
+  n_boundary: 256     # points on each edge of the x domain
+  terminal_weight: 10.0
+  boundary_weight: 10.0
