@@ -25,9 +25,7 @@ def select_device(name: str, dtype: torch.dtype) -> torch.device:
     if name == "auto":
         name = "cuda" if torch.cuda.is_available() else "cpu"
     if name == "mps" and dtype == torch.float64:
-        raise ValueError(
-            "Apple's MPS backend does not support float64; use 'cpu' instead"
-        )
+        raise ValueError("Apple's MPS backend does not support float64; use 'cpu' instead")
     return torch.device(name)
 
 
