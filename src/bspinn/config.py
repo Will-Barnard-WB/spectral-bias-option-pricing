@@ -22,9 +22,7 @@ class ProblemConfig:
         if self.strike <= 0 or self.volatility <= 0 or self.maturity <= 0:
             raise ValueError("strike, volatility and maturity must be positive")
         if not self.x_min < 0 < self.x_max:
-            raise ValueError(
-                "the domain must contain the strike, i.e. x_min < 0 < x_max"
-            )
+            raise ValueError("the domain must contain the strike, i.e. x_min < 0 < x_max")
 
 
 @dataclass
@@ -36,9 +34,7 @@ class NetworkConfig:
 
     def __post_init__(self) -> None:
         if self.input_coord not in ("x", "S"):
-            raise ValueError(
-                "input_coord must be 'x' (log-moneyness) or 'S' (asset price)"
-            )
+            raise ValueError("input_coord must be 'x' (log-moneyness) or 'S' (asset price)")
 
 
 @dataclass
@@ -111,9 +107,7 @@ def apply_overrides(data: dict[str, Any], overrides: list[str]) -> dict[str, Any
     return data
 
 
-def load_config(
-    path: str | Path, overrides: list[str] | None = None
-) -> ExperimentConfig:
+def load_config(path: str | Path, overrides: list[str] | None = None) -> ExperimentConfig:
     with open(path, encoding="utf-8") as file:
         data = yaml.safe_load(file) or {}
     data = apply_overrides(data, overrides or [])

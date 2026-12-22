@@ -17,9 +17,7 @@ from bspinn.config import ExperimentConfig, save_config
 
 def _git(*args: str) -> str | None:
     try:
-        result = subprocess.run(
-            ["git", *args], capture_output=True, text=True, check=True
-        )
+        result = subprocess.run(["git", *args], capture_output=True, text=True, check=True)
     except (OSError, subprocess.CalledProcessError):
         return None
     return result.stdout.strip()
@@ -34,9 +32,7 @@ def collect_metadata() -> dict[str, Any]:
         "torch": torch.__version__,
         "numpy": np.__version__,
         "platform": platform.platform(),
-        "cuda_device": torch.cuda.get_device_name(0)
-        if torch.cuda.is_available()
-        else None,
+        "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
         "git_commit": _git("rev-parse", "HEAD"),
         "git_uncommitted_changes": bool(status) if status is not None else None,
     }
@@ -51,9 +47,7 @@ def _to_number(value: Any) -> Any:
 class RunLogger:
     def __init__(self, config: ExperimentConfig) -> None:
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        self.run_dir = (
-            Path(config.output_dir) / config.name / f"{timestamp}_seed{config.seed}"
-        )
+        self.run_dir = Path(config.output_dir) / config.name / f"{timestamp}_seed{config.seed}"
         self.run_dir.mkdir(parents=True, exist_ok=False)
 
         save_config(config, self.run_dir / "config.yaml")
@@ -84,9 +78,7 @@ class RunLogger:
             file.write(json.dumps(record) + "\n")
 
     def save_results(self, results: dict[str, Any]) -> None:
-        self._write_json(
-            "results.json", {key: _to_number(value) for key, value in results.items()}
-        )
+        self._write_json("results.json", {key: _to_number(value) for key, value in results.items()})
 
     def close(self) -> None:
         """Detach and close the log handlers."""

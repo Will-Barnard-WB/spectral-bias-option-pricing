@@ -9,9 +9,7 @@ from bspinn.reproducibility import setup
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check the experiment set-up.")
-    parser.add_argument(
-        "--config", default="configs/base.yaml", help="path to a YAML config"
-    )
+    parser.add_argument("--config", default="configs/base.yaml", help="path to a YAML config")
     parser.add_argument(
         "--set",
         nargs="*",
