@@ -16,7 +16,7 @@ BASE_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "base.yaml"
 def test_base_config_loads_with_float64():
     config = load_config(BASE_CONFIG)
     assert config.dtype == "float64"
-    assert config.network.input_coord == "x"
+    assert config.network.width == 64
 
 
 def test_override_parses_scientific_notation_as_float():
