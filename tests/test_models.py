@@ -14,7 +14,7 @@ from bspinn.black_scholes import call_price
 from bspinn.config import NetworkConfig, ProblemConfig, TrainingConfig
 from bspinn.evaluate import evaluate
 from bspinn.networks import MLP, PricingNetwork, scale_to_unit
-from bspinn.pinn import checkpoint_steps, pinn_loss, sample_batch
+from bspinn.pinn import boundary_values, checkpoint_steps, pinn_loss, sample_batch
 
 torch.set_default_dtype(torch.float64)
 PROBLEM = ProblemConfig()
@@ -54,10 +54,20 @@ def test_network_maps_points_to_one_price_each():
     assert model(x, tau).shape == (5,)
 
 
-def test_pinn_loss_is_zero_for_the_exact_solution():
+def test_pinn_loss_is_near_zero_for_the_exact_solution():
+    # Not exactly zero: the exact price differs from the asymptotic boundary values by ~1e-10.
     batch = sample_batch(PROBLEM, 512, 128, 64, torch.Generator().manual_seed(0), CPU)
     loss, _ = pinn_loss(ExactModel(PROBLEM), batch, PROBLEM, TrainingConfig())
-    assert loss.item() < 1e-18
+    assert loss.item() < 1e-12
+
+
+def test_asymptotic_boundary_values_match_the_exact_price_at_the_edges():
+    tau = torch.linspace(0.0, 1.0, 11)
+    lower, upper = boundary_values(tau, PROBLEM)
+    exact_lower = call_price(torch.full_like(tau, PROBLEM.x_min), tau, PROBLEM)
+    exact_upper = call_price(torch.full_like(tau, PROBLEM.x_max), tau, PROBLEM)
+    assert torch.allclose(lower, exact_lower, atol=1e-8)
+    assert torch.allclose(upper, exact_upper, atol=1e-8)
 
 
 def test_samples_lie_in_the_domain():

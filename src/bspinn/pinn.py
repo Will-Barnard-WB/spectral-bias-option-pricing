@@ -1,7 +1,8 @@
 """Baseline PINN training for the Black–Scholes call in log-moneyness.
 
 Loss (survey Eq. 5, in x): mean squared PDE residual + lambda_0 * terminal (payoff) error
-+ lambda_b * boundary error at the two edges of the domain.
++ lambda_b * boundary error at the two edges of the domain, using the asymptotic call values
+V = 0 (deep out of the money) and V = S_max - K e^{-r tau} (deep in the money).
 
 Training: Adam with exponential learning-rate decay on fresh uniform random points every step
 (Wang et al., 2023, Algorithm 1 and sec. 6.1; jaxpi defaults).
@@ -12,13 +13,14 @@ diagnostics can follow how each frequency is learned during training without ret
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass
 
 import numpy as np
 import torch
 
-from bspinn.black_scholes import call_price, payoff, pde_residual
+from bspinn.black_scholes import payoff, pde_residual
 from bspinn.config import ExperimentConfig, ProblemConfig, TrainingConfig
 from bspinn.experiment_log import RunLogger
 from bspinn.networks import PricingNetwork
@@ -66,6 +68,19 @@ def residual(model: PricingNetwork, x: torch.Tensor, tau: torch.Tensor, problem:
     return pde_residual(V, V_tau, V_x, V_xx, problem)
 
 
+def boundary_values(tau: torch.Tensor, problem: ProblemConfig) -> tuple[torch.Tensor, torch.Tensor]:
+    """Asymptotic call values at the two edges of the domain (survey Eq. 5).
+
+    Lower edge, x_min (S = K e^{x_min}): V = 0, the call is far out of the money.
+    Upper edge, x_max (S_max = K e^{x_max}): V = S_max - K e^{-r tau}, far in the money.
+    These need no closed-form solution, unlike the exact Black-Scholes price.
+    """
+    lower = torch.zeros_like(tau)
+    s_max = problem.strike * math.exp(problem.x_max)
+    upper = s_max - problem.strike * torch.exp(-problem.rate * tau)
+    return lower, upper
+
+
 def pinn_loss(
     model: PricingNetwork, batch: Batch, problem: ProblemConfig, training: TrainingConfig
 ) -> tuple[torch.Tensor, dict[str, float]]:
@@ -77,10 +92,12 @@ def pinn_loss(
     loss_terminal = terminal_error.pow(2).mean()
 
     tau = batch.tau_boundary
-    edges = (torch.full_like(tau, problem.x_min), torch.full_like(tau, problem.x_max))
-    loss_boundary = sum(
-        (model(edge, tau) - call_price(edge, tau, problem)).pow(2).mean() for edge in edges
-    )
+    lower, upper = boundary_values(tau, problem)
+    x_lower = torch.full_like(tau, problem.x_min)
+    x_upper = torch.full_like(tau, problem.x_max)
+    error_lower = model(x_lower, tau) - lower
+    error_upper = model(x_upper, tau) - upper
+    loss_boundary = error_lower.pow(2).mean() + error_upper.pow(2).mean()
 
     total = (
         loss_residual
