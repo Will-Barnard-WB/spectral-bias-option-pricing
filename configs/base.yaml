@@ -1,6 +1,9 @@
-name: baseline
+# Baseline PINN for a European call under Black–Scholes.
+# Sources for each value: docs/design-decisions.md
+
+name: pinn_baseline
 seed: 0
-dtype: float64        # float64 is needed to resolve the smallest NTK eigenvalues
+dtype: float64        # float64 is needed to resolve the smallest NTK eigenvalues later
 device: auto          # cuda if available, otherwise cpu
 output_dir: outputs
 
@@ -13,17 +16,19 @@ problem:
   x_max: 1.2
 
 network:
-  input_coord: x      # x (log-moneyness) or S (asset price, the pilot set-up)
-  width: 64
-  depth: 3
-  activation: tanh
+  width: 64           # tuned over {64, 128, 256}
+  depth: 3            # tuned over {3, 4}
 
 training:
-  optimiser: adam
-  learning_rate: 2.0e-3
-  steps: 6000
-  n_collocation: 2048 # PDE points, resampled every step
-  n_terminal: 256     # payoff points at tau = 0
-  n_boundary: 256     # points on each edge of the x domain
-  terminal_weight: 10.0
-  boundary_weight: 10.0
+  learning_rate: 1.0e-3   # Adam; tuned over {5e-4, 1e-3, 2e-3}
+  lr_decay_rate: 0.9      # x0.9 every lr_decay_steps, applied smoothly (jaxpi default)
+  lr_decay_steps: 2000
+  adam_steps: 6000        # tuned over {6000, 12000, 24000}
+  n_collocation: 2048     # PDE points, resampled every step
+  n_terminal: 256         # payoff points at tau = 0
+  n_boundary: 256         # points on each edge
+  terminal_weight: 10.0   # lambda_0
+  boundary_weight: 10.0   # lambda_b
+  log_every: 100
+  n_validation: 16384     # fixed points (own seed) for the tuning criterion
+  n_checkpoints: 12       # weights saved at step 0 + ~12 log-spaced steps (step 2 diagnostics)
