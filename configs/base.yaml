@@ -17,13 +17,13 @@ problem:
 
 network:
   width: 64           # tuned over {64, 128, 256}
-  depth: 3            # tuned over {3, 4}
+  depth: 4            # tuned over {3, 4}
 
 training:
-  learning_rate: 1.0e-3   # Adam; tuned over {5e-4, 1e-3, 2e-3}
+  learning_rate: 2.0e-3   # Adam; tuned over {5e-4, 1e-3, 2e-3, 4e-3}
   lr_decay_rate: 0.9      # x0.9 every lr_decay_steps, applied smoothly (jaxpi default)
   lr_decay_steps: 2000
-  adam_steps: 6000        # tuned over {6000, 12000, 24000}
+  adam_steps: 48000       # tuned over {6000, 12000, 24000, 48000} 
   n_collocation: 2048     # PDE points, resampled every step
   n_terminal: 256         # payoff points at tau = 0
   n_boundary: 256         # points on each edge

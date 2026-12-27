@@ -1,5 +1,6 @@
 # Stage 1: learning rate x width x depth at 6,000 Adam steps (18 runs).
 # The selection rule is at the top of src/bspinn/sweep.py.
+# Ran with configs/base.yaml as of commit a5f2292 (6,000 steps).
 name: tuning_stage1
 base: configs/base.yaml
 seeds: [0, 1, 2]
