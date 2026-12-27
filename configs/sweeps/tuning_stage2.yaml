@@ -1,6 +1,8 @@
-# Stage 2: training length for the stage 1 winner (pass the winner with --set).
+# Stage 2: training length for the stage 1 network (4 x 64, passed with --set).
+# Learning rate 4e-3 is added because the stage 1 winner, 2e-3, was the largest value tried.
 name: tuning_stage2
 base: configs/base.yaml
 seeds: [0, 1, 2]
 grid:
-  training.adam_steps: [6000, 12000, 24000]
+  training.learning_rate: [2.0e-3, 4.0e-3]
+  training.adam_steps: [6000, 12000, 24000, 48000]
