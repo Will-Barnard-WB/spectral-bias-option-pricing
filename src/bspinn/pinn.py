@@ -177,8 +177,7 @@ def validation_loss(
 ) -> dict[str, float]:
     """The loss on one fixed set of points, identical for every run (it has its own seed).
 
-    This is the tuning criterion. It needs no exact solution, so tuning never looks at the
-    near-expiry Greeks under test.
+    The second tuning criterion, after the price error far from expiry (see bspinn.sweep).
     """
     generator = torch.Generator().manual_seed(VALIDATION_SEED)
     batch = sample_batch(
