@@ -1,0 +1,6 @@
+# The tuned baseline on 5 new seeds (O1). Put the tuned settings in configs/base.yaml first.
+name: baseline_seeds
+base: configs/base.yaml
+seeds: [3, 4, 5, 6, 7]            # 0-2 were used for tuning
+grid:
+  training.n_checkpoints: [30]    # saved weights for the frequency heatmap and NTK
