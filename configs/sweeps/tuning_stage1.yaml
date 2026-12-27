@@ -1,0 +1,9 @@
+# Stage 1: learning rate x width x depth at 6,000 Adam steps (18 runs).
+# The selection rule is at the top of src/bspinn/sweep.py.
+name: tuning_stage1
+base: configs/base.yaml
+seeds: [0]
+grid:
+  training.learning_rate: [5.0e-4, 1.0e-3, 2.0e-3]
+  network.width: [64, 128, 256]
+  network.depth: [3, 4]
