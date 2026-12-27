@@ -6,4 +6,4 @@ seeds: [0, 1, 2]
 grid:
   training.learning_rate: [5.0e-4, 1.0e-3, 2.0e-3]
   network.width: [64, 128, 256]
-  network.depth: [3, 4
+  network.depth: [3, 4]
