@@ -1,0 +1,6 @@
+# Stage 2: training length for the stage 1 winner (pass the winner with --set).
+name: tuning_stage2
+base: configs/base.yaml
+seeds: [0]
+grid:
+  training.adam_steps: [6000, 12000, 24000]
