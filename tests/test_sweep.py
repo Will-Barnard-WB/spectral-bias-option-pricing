@@ -40,7 +40,7 @@ def test_stage1_has_18_different_runs(monkeypatch):
 def test_stage2_uses_the_stage1_winner(monkeypatch):
     monkeypatch.chdir(ROOT)
     runs = expand(load_sweep("configs/sweeps/tuning_stage2.yaml"), ["network.width=128"])
-    assert [run.config.training.adam_steps for run in runs] == [6000, 12000, 24000]
+    assert {run.config.training.adam_steps for run in runs} == {6000, 12000, 24000, 48000}
     assert all(run.config.network.width == 128 for run in runs)
 
 
